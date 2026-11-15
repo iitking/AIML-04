@@ -1,0 +1,34 @@
+# Core Numerical & Computer Vision
+numpy>=1.24.0,<2.6.0
+scipy>=1.10.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+pillow>=9.5.0
+pyyaml>=6.0
+tqdm>=4.65.0
+requests>=2.31.0
+opencv-python>=4.8.0
+
+# Deep Learning & Detection
+torch>=2.2.0
+torchvision>=0.17.0
+ultralytics>=8.2.0
+timm>=0.9.0
+
+# Model Optimization
+onnx>=1.15.0
+onnxruntime>=1.17.0
+
+# Tracking
+filterpy>=1.4.5
+
+# Web Dashboard
+fastapi>=0.110.0
+uvicorn>=0.28.0
+pydantic>=2.6.0
+
+# Experiment Tracking
+wandb>=0.16.0
+
+# Testing
+pytest>=7.4.0

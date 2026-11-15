@@ -1,0 +1,35 @@
+# Environments & Cache
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+
+# Model Weights & Engines
+*.pt
+*.onnx
+*.engine
+*.plan
+
+# KITTI Raw Data (download separately)
+data/kitti_raw/
+data/kitti_yolo/
+data/sample_kitti/images/*.png
+data/sample_kitti/images/*.jpg
+
+# Training Runs & Outputs
+runs/detect/
+wandb/
+.coverage
+htmlcov/
+
+# Notebook Checkpoints
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/
+
+# OS Files
+Thumbs.db
+*.swp
+*~
