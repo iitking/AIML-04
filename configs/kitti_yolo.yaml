@@ -1,0 +1,13 @@
+# YOLOv8/v11 Dataset Configuration for KITTI Benchmark
+# KITTI Vision Benchmark dataset configuration for YOLOv8 training
+
+path: ../data/kitti_yolo  # dataset root dir
+train: images/train       # train images (relative to 'path')
+val: images/val           # val images (relative to 'path')
+
+# Classes
+names:
+  0: car
+  1: pedestrian
+  2: cyclist
+  3: truck

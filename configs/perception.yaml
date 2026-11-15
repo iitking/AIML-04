@@ -1,0 +1,105 @@
+# Autonomous Driving Perception Stack - System Configuration
+# Autonomous Driving Perception Stack — System Configuration
+
+system:
+  device: "auto"          # 'mps' for Apple Silicon, 'cuda' for NVIDIA, 'cpu' fallback
+  log_level: "INFO"
+  seed: 42
+  img_size: [640, 640]     # Standard input resolution [width, height]
+
+camera:
+  # Camera Intrinsic Matrix K = [[fx, 0, cx], [0, fy, cy], [0, 0, 1]]
+  fx: 721.5377
+  fy: 721.5377
+  cx: 609.5593
+  cy: 172.8540
+  height_m: 1.65           # Camera height above ground plane in meters
+  pitch_rad: 0.0           # Camera pitch angle (tilt) in radians
+  fps: 30
+
+detection:
+  model_name: "yolov8n.pt"  # Pre-trained base weights or custom fine-tuned weights
+  custom_weights: "perception/detection/weights/best_kitti.pt"
+  confidence_threshold: 0.40
+  iou_threshold: 0.45
+  classes:
+    0: "car"
+    1: "pedestrian"
+    2: "cyclist"
+    3: "truck"
+    4: "traffic_sign"
+
+tracking:
+  tracker_type: "bytetrack" # 'bytetrack' or 'deepsort'
+  track_high_thresh: 0.50
+  track_low_thresh: 0.15
+  new_track_thresh: 0.60
+  track_buffer: 30          # Frames to keep lost tracks alive
+  match_thresh: 0.80        # IoU matching threshold
+  min_box_area: 100
+
+lane_detection:
+  method: "both"            # 'classical', 'segmentation', or 'both' for comparison
+  perspective:
+    src_points:
+      - [0.42, 0.65]        # Top-left (normalized x, y)
+      - [0.58, 0.65]        # Top-right
+      - [0.95, 0.95]        # Bottom-right
+      - [0.05, 0.95]        # Bottom-left
+    dst_points:
+      - [0.20, 0.00]
+      - [0.80, 0.00]
+      - [0.80, 1.00]
+      - [0.20, 1.00]
+  sliding_window:
+    n_windows: 9
+    margin: 100
+    minpix: 50
+  meters_per_pixel_y: 0.0388 # 30 meters / 720 pixels
+  meters_per_pixel_x: 0.0052 # 3.7 meters / 700 pixels (standard highway lane width is ~3.7m)
+  departure_warning_threshold_m: 0.50
+
+depth_estimation:
+  model_type: "MiDaS_small" # 'MiDaS_small' (fast) or 'DPT_Hybrid' / 'DPT_Large'
+  depth_scale: 1.0
+  roi_fraction_y: 0.33      # Use lower 33% of bbox to avoid background depth bleeding
+  colormap: "inferno"
+
+safety:
+  collision_warning_ttc_s: 2.5 # Time to collision (TTC) warning threshold in seconds
+  critical_ttc_s: 1.2          # Emergency braking threshold
+  safe_distance_car_m: 10.0    # Minimum distance in meters for vehicles
+  safe_distance_ped_m: 8.0     # Minimum distance in meters for pedestrians
+
+simulator:
+  carla:
+    host: "127.0.0.1"
+    port: 2000
+    timeout: 10.0
+    town: "Town03"
+    vehicle_filter: "vehicle.tesla.model3"
+    sensors:
+      rgb_camera:
+        x: 1.6
+        y: 0.0
+        z: 1.7
+        pitch: 0.0
+        yaw: 0.0
+        roll: 0.0
+        width: 1280
+        height: 720
+        fov: 90
+
+ros2:
+  node_name: "autonomous_perception_stack"
+  image_topic: "/carla/ego_vehicle/camera/rgb/front/image_color"
+  detections_topic: "/perception/detections"
+  lanes_topic: "/perception/lane_markers"
+  alerts_topic: "/perception/safety_warnings"
+  annotated_topic: "/perception/annotated_hud"
+  publish_rate_hz: 30
+
+wandb:
+  project: "autonomous-driving-perception"
+  entity: null
+  enabled: false             # Set true when W&B API key is configured
