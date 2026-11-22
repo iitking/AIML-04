@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autonomous Driving Perception Stack</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cyan:    #00d4f5;
+      --amber:   #f5a623;
+      --red:     #ef4444;
+      --green:   #22c55e;
+      --bg:      #070c14;
+      --panel:   #0c1424;
+      --panel-2: #0f1a2e;
+      --border:  #1a2a3f;
+      --text:    #c8d6e5;
+      --text-dim:#5a7088;
+      --mono:    'JetBrains Mono', 'Courier New', monospace;
+      --sans:    'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin:0; padding:0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--sans); overflow-x:hidden; }
+
+    /* Subtle noise overlay */
+    body::after {
+      content:''; position:fixed; inset:0; pointer-events:none; z-index:999; opacity:0.35;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    }
+
+    /* ── Header ──────────────────────────────────────── */
+    header {
+      background: linear-gradient(180deg, #080e18 0%, var(--bg) 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 54px;
+      display:flex; align-items:center; justify-content:space-between;
+      position:sticky; top:0; z-index:200;
+    }
+
+    .logo-mark {
+      width:32px; height:32px; border-radius:7px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%);
+      display:flex; align-items:center; justify-content:center;
+      font-size:13px; font-weight:800; color:#fff;
+      box-shadow: 0 0 20px rgba(14,165,233,0.35);
+      flex-shrink:0;
+    }
+    .logo-text { font-size:13px; font-weight:700; color:#e2ecf4; letter-spacing:0.2px; }
+    .logo-sub  { font-size:9px; color:var(--text-dim); margin-top:1px; letter-spacing:0.5px; }
+
+    /* ADAS badge */
+    #adas-badge {
+      padding: 5px 14px; border-radius:20px; font-size:10px; font-weight:700;
+      letter-spacing:0.6px; display:flex; align-items:center; gap:7px;
+      border: 1px solid; transition: all 0.35s ease;
+    }
+    .badge-safe { background:rgba(34,197,94,0.08); color:var(--green); border-color:rgba(34,197,94,0.3); }
+    .badge-warn { background:rgba(245,166,35,0.08); color:var(--amber); border-color:rgba(245,166,35,0.3); }
+    .badge-crit { background:rgba(239,68,68,0.1); color:var(--red); border-color:rgba(239,68,68,0.4);
+                   animation: blink 0.5s linear infinite; }
+    .badge-lane { background:rgba(59,130,246,0.08); color:#3b82f6; border-color:rgba(59,130,246,0.3); }
+    .badge-init { background:rgba(90,112,136,0.08); color:#78909c; border-color:#1e3045; }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.55} }
+
+    .live-dot {
+      width:6px; height:6px; border-radius:50%;
+      background:currentColor; box-shadow:0 0 6px currentColor;
+    }
+    .live-dot.pulse { animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1; transform:scale(1)} 50%{opacity:0.3; transform:scale(0.65)} }
+
+    /* ── Panels ──────────────────────────────────────── */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow:hidden;
+    }
+    .panel-title {
+      font-size:10px; font-weight:700; letter-spacing:0.8px; text-transform:uppercase;
+      color:var(--text-dim); padding:12px 14px 0;
+      display:flex; align-items:center; gap:6px;
+    }
+    .panel-title .accent { color:var(--cyan); font-size:11px; }
+
+    /* ── Video container ─────────────────────────────── */
+    .stream-bar {
+      background:rgba(7,12,20,0.95);
+      border-bottom:1px solid var(--border);
+      padding:7px 14px;
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .view-tabs {
+      display:flex; gap:1px;
+      background:#060b14; padding:2px; border-radius:6px; border:1px solid var(--border);
+    }
+    .view-tab {
+      padding:4px 11px; border-radius:4px; font-size:10px; font-weight:600;
+      cursor:pointer; border:none; outline:none; transition:all 0.2s;
+      color:var(--text-dim); background:transparent; font-family:var(--sans);
+    }
+    .view-tab:hover { color:#8fa8c0; }
+    .view-tab.active {
+      background:rgba(0,212,245,0.08); color:var(--cyan);
+      box-shadow:0 0 12px rgba(0,212,245,0.1);
+    }
+
+    /* Telemetry bar */
+    .telem-bar {
+      display:grid; grid-template-columns: repeat(5, 1fr);
+      border-top:1px solid var(--border);
+      background:rgba(7,12,20,0.98);
+    }
+    .telem-cell {
+      padding:10px 12px; display:flex; align-items:center; gap:8px;
+      border-right:1px solid var(--border);
+    }
+    .telem-cell:last-child { border-right:none; }
+    .telem-label { font-size:9px; font-weight:600; letter-spacing:0.6px; text-transform:uppercase; color:var(--text-dim); }
+    .telem-value { font-size:17px; font-weight:700; font-family:var(--mono); color:#e0f4ff; line-height:1; }
+    .telem-unit  { font-size:9px; color:var(--text-dim); font-weight:400; }
+
+    /* Gauge */
+    .gauge-ring { transition: stroke-dasharray 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+    /* ── Object cards ────────────────────────────────── */
+    .obj-card {
+      border-radius:8px; padding:10px 11px;
+      border:1px solid var(--border); background:#08111e;
+      transition: border-color 0.2s, background 0.2s;
+      position:relative; overflow:hidden;
+    }
+    .obj-card::before {
+      content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
+      border-radius:3px 0 0 3px;
+    }
+    .obj-card.safe    { border-color:var(--border); }
+    .obj-card.safe::before { background:var(--cyan); }
+    .obj-card.warn    { border-color:rgba(245,166,35,0.35); background:rgba(245,166,35,0.03); }
+    .obj-card.warn::before { background:var(--amber); }
+    .obj-card.crit    { border-color:rgba(239,68,68,0.4); background:rgba(239,68,68,0.04);
+                         animation: card-pulse 0.6s ease infinite; }
+    .obj-card.crit::before { background:var(--red); }
+    @keyframes card-pulse { 0%,100%{opacity:1} 50%{opacity:0.8} }
+
+    .dist-bar { height:3px; border-radius:2px; background:#0f1e2d; overflow:hidden; margin-top:6px; }
+    .dist-fill { height:100%; border-radius:2px; transition:width 0.4s ease; }
+
+    /* ── Scenario buttons ────────────────────────────── */
+    .scene-btn {
+      width:100%; text-align:left; padding:10px 12px; border-radius:8px;
+      border:1px solid var(--border); background:#08111e;
+      cursor:pointer; transition:all 0.2s; display:flex; align-items:center; gap:10px;
+      font-family:var(--sans);
+    }
+    .scene-btn:hover { border-color:rgba(0,212,245,0.25); background:#0a1828; }
+    .scene-btn.active {
+      border-color:rgba(0,212,245,0.4); background:rgba(0,212,245,0.04);
+      box-shadow:0 0 20px rgba(0,212,245,0.06);
+    }
+    .scene-dot { width:8px; height:8px; border-radius:50%; background:#1e3045; flex-shrink:0;
+                  transition:all 0.25s; }
+    .scene-btn.active .scene-dot {
+      background:var(--cyan); box-shadow:0 0 10px var(--cyan);
+    }
+
+    /* ── Sliders ─────────────────────────────────────── */
+    input[type=range] {
+      -webkit-appearance:none; width:100%; height:4px; border-radius:4px;
+      background: linear-gradient(90deg, var(--cyan) var(--pct,35%), #152030 var(--pct,35%));
+      outline:none; cursor:pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+      background:var(--cyan); box-shadow:0 0 10px rgba(0,212,245,0.5); cursor:pointer;
+      border:2px solid #0c1424;
+    }
+
+    /* ── BEV ─────────────────────────────────────────── */
+    #mini-bev { width:100%; aspect-ratio:1; }
+
+    /* ── Pedals ──────────────────────────────────────── */
+    .pedal-track {
+      width:12px; height:60px; background:#0a1a28; border-radius:4px;
+      overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end;
+      border:1px solid var(--border);
+    }
+    .pedal-fill { width:100%; border-radius:3px; transition:height 0.3s ease; }
+
+    /* ── Benchmark row ───────────────────────────────── */
+    .bench-row {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:6px 10px; border-radius:6px; background:#08111e;
+    }
+    .bench-row + .bench-row { margin-top:4px; }
+    .bench-label { font-size:10px; color:var(--text-dim); }
+    .bench-value { font-size:11px; font-weight:700; font-family:var(--mono); color:#cde; }
+
+    /* ── Footer ──────────────────────────────────────── */
+    footer {
+      border-top:1px solid var(--border);
+      padding:12px 24px;
+      display:flex; justify-content:space-between; align-items:center;
+      font-size:9px; color:var(--text-dim); letter-spacing:0.4px;
+    }
+
+    /* Responsive */
+    @media (max-width:1024px) {
+      .telem-bar { grid-template-columns:repeat(3,1fr); }
+      main { grid-template-columns:1fr !important; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════ HEADER ════════════════════════════ -->
+<header>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="logo-mark">AP</div>
+    <div>
+      <div class="logo-text">Autonomous Driving Perception Stack</div>
+      <div class="logo-sub">YOLOv8 · ByteTrack · IPM Lane · MiDaS Depth · BEV Radar</div>
+    </div>
+  </div>
+
+  <div id="adas-badge" class="badge-init">
+    <span class="live-dot pulse" id="status-dot"></span>
+    <span id="adas-text">INITIALIZING PIPELINE…</span>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div style="text-align:right;">
+      <div style="font-size:9px;color:var(--text-dim);letter-spacing:0.6px;">SYSTEM FPS</div>
+      <div style="font-size:18px;font-weight:700;font-family:var(--mono);color:var(--cyan);" id="hdr-fps">--</div>
+    </div>
+    <button onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()"
+      style="padding:5px 10px;border-radius:6px;background:var(--panel);border:1px solid var(--border);color:var(--text-dim);cursor:pointer;font-size:10px;font-family:var(--sans);transition:all 0.2s;"
+      onmouseover="this.style.borderColor='rgba(0,212,245,0.3)';this.style.color='var(--cyan)'"
+      onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'"
+    >⛶ Fullscreen</button>
+  </div>
+</header>
+
+<!-- ══════════════════ MAIN GRID ═════════════════════════ -->
+<main style="display:grid;grid-template-columns:1fr 300px;gap:10px;padding:12px 16px;max-width:1600px;margin:0 auto;">
+
+  <!-- LEFT COLUMN -->
+  <div style="display:flex;flex-direction:column;gap:10px;">
+
+    <!-- ── Video Feed Panel ──────────────────────────── -->
+    <div class="panel" id="video-wrapper">
+      <div class="stream-bar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="display:flex;align-items:center;gap:5px;">
+            <span style="width:6px;height:6px;border-radius:50%;background:#ef4444;display:inline-block;animation:pulse 1s ease infinite;"></span>
+            <span style="font-size:10px;font-weight:700;letter-spacing:0.6px;color:#8fa8c0;">LIVE · FRONT CAMERA</span>
+          </div>
+          <div class="view-tabs">
+            <button class="view-tab active" id="tab-hud"   onclick="setView('cockpit_hud')">Full HUD</button>
+            <button class="view-tab"        id="tab-cam"   onclick="setView('front_cam')">Camera</button>
+            <button class="view-tab"        id="tab-lane"  onclick="setView('bev_lane')">BEV Lane</button>
+            <button class="view-tab"        id="tab-depth" onclick="setView('depth_map')">Depth</button>
+          </div>
+        </div>
+        <div style="font-size:10px;font-family:var(--mono);color:var(--text-dim);">
+          LAT: <span style="color:#cde;" id="hdr-lat">--</span> ms &nbsp;|&nbsp;
+          TRACKS: <span style="color:var(--cyan);" id="hdr-tracks">0</span>
+        </div>
+      </div>
+
+      <!-- Video Stream -->
+      <div style="position:relative;background:#000;aspect-ratio:16/9;overflow:hidden;">
+        <img id="live-feed" src="/video_feed" alt="Perception Stream"
+             style="width:100%;height:100%;object-fit:cover;display:block;"
+             onerror="this.style.opacity='0.3'">
+        <!-- Loading overlay -->
+        <div id="loading-overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(7,12,20,0.9);flex-direction:column;gap:12px;">
+          <div style="width:36px;height:36px;border:3px solid #152030;border-top-color:var(--cyan);border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+          <div style="font-size:11px;color:var(--text-dim);letter-spacing:0.8px;font-weight:500;">LOADING PERCEPTION ENGINE…</div>
+        </div>
+        <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+      </div>
+
+      <!-- Telemetry Instrument Bar -->
+      <div class="telem-bar">
+
+        <!-- Speed Gauge -->
+        <div class="telem-cell">
+          <div style="position:relative;width:42px;height:42px;flex-shrink:0;">
+            <svg width="42" height="42" viewBox="0 0 42 42" style="transform:rotate(-90deg);">
+              <circle cx="21" cy="21" r="17" fill="none" stroke="#152030" stroke-width="4"/>
+              <circle id="speed-arc" cx="21" cy="21" r="17" fill="none"
+                stroke="var(--cyan)" stroke-width="4" stroke-linecap="round"
+                stroke-dasharray="40,107" stroke-dashoffset="0" class="gauge-ring"/>
+            </svg>
+            <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#5a7088" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <div class="telem-label">Speed</div>
+            <div class="telem-value"><span id="tel-speed">--</span><span class="telem-unit"> km/h</span></div>
+          </div>
+        </div>
+
+        <!-- Steering -->
+        <div class="telem-cell" style="justify-content:center;">
+          <div style="text-align:center;">
+            <div id="steer-wheel"
+                 style="width:38px;height:38px;border-radius:50%;border:2px solid #1a2a3f;background:#08111e;
+                        display:flex;align-items:center;justify-content:center;margin:0 auto 4px;
+                        transition:transform 0.3s ease;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="var(--cyan)" stroke-width="1.5" opacity="0.7"/>
+                <circle cx="12" cy="12" r="3" stroke="var(--cyan)" stroke-width="1.5"/>
+                <line x1="12" y1="3" x2="12" y2="9" stroke="var(--cyan)" stroke-width="1.5"/>
+                <line x1="3" y1="14.5" x2="9" y2="12" stroke="var(--cyan)" stroke-width="1.5"/>
+                <line x1="21" y1="14.5" x2="15" y2="12" stroke="var(--cyan)" stroke-width="1.5"/>
+              </svg>
+            </div>
+            <div class="telem-label">Steering</div>
+            <div style="font-size:11px;font-weight:700;font-family:var(--mono);color:#cde;" id="tel-steer">0.0°</div>
+          </div>
+        </div>
+
+        <!-- Pedals -->
+        <div class="telem-cell" style="justify-content:center;gap:14px;">
+          <div style="text-align:center;">
+            <div class="pedal-track">
+              <div class="pedal-fill" id="bar-thr" style="height:65%;background:var(--green);"></div>
+            </div>
+            <div class="telem-label" style="margin-top:3px;color:var(--green);">THR</div>
+          </div>
+          <div style="text-align:center;">
+            <div class="pedal-track">
+              <div class="pedal-fill" id="bar-brk" style="height:0%;background:var(--red);"></div>
+            </div>
+            <div class="telem-label" style="margin-top:3px;color:var(--red);">BRK</div>
+          </div>
+        </div>
+
+        <!-- Lead Distance -->
+        <div class="telem-cell">
+          <div>
+            <div class="telem-label">Lead Distance</div>
+            <div class="telem-value"><span id="tel-dist">--</span><span class="telem-unit"> m</span></div>
+            <div style="margin-top:5px;height:3px;background:#0f1e2d;border-radius:2px;overflow:hidden;width:80px;">
+              <div id="dist-bar-fill" style="height:100%;background:var(--cyan);border-radius:2px;width:0%;transition:width 0.4s;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TTC -->
+        <div class="telem-cell">
+          <div>
+            <div class="telem-label">Time-to-Collision</div>
+            <div id="tel-ttc" class="telem-value" style="color:var(--green);">SAFE</div>
+            <div id="ttc-label" style="font-size:9px;color:var(--text-dim);margin-top:2px;">No imminent risk</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── Object Tracking Panel ─────────────────────── -->
+    <div class="panel" style="padding:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          Active Tracked Objects
+          <span id="obj-count" style="background:rgba(0,212,245,0.08);color:var(--cyan);padding:1px 7px;border-radius:10px;font-size:9px;font-family:var(--mono);">0</span>
+        </div>
+        <span style="font-size:9px;color:var(--text-dim);">ByteTrack · Kalman Filter</span>
+      </div>
+      <div id="obj-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+        <div style="grid-column:span 3;padding:18px;text-align:center;color:var(--text-dim);font-size:11px;border:1px dashed #1e3045;border-radius:8px;">
+          Waiting for tracked objects in camera view…
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Lane & Performance Stats ──────────────────── -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="panel" style="padding:12px;">
+        <div class="panel-title"><span class="accent">▤</span> Lane Geometry</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+          <div>
+            <div class="telem-label">Curvature Radius</div>
+            <div style="font-size:16px;font-weight:700;font-family:var(--mono);color:#e0f4ff;margin-top:2px;">
+              <span id="tel-curv">--</span><span style="font-size:9px;color:var(--text-dim);">m</span>
+            </div>
+          </div>
+          <div>
+            <div class="telem-label">Lateral Offset</div>
+            <div style="font-size:16px;font-weight:700;font-family:var(--mono);color:#e0f4ff;margin-top:2px;">
+              <span id="tel-off">--</span><span style="font-size:9px;color:var(--text-dim);">m</span>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+          <div class="telem-label">Lane Departure</div>
+          <div id="ldw-status" style="font-size:11px;font-weight:600;color:var(--green);margin-top:2px;">✓ Centered in lane</div>
+        </div>
+      </div>
+      <div class="panel" style="padding:12px;">
+        <div class="panel-title"><span class="accent">◈</span> Performance</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+          <div>
+            <div class="telem-label">Pipeline FPS</div>
+            <div style="font-size:16px;font-weight:700;font-family:var(--mono);color:var(--cyan);margin-top:2px;" id="tel-fps2">--</div>
+          </div>
+          <div>
+            <div class="telem-label">Latency</div>
+            <div style="font-size:16px;font-weight:700;font-family:var(--mono);color:#e0f4ff;margin-top:2px;">
+              <span id="tel-lat2">--</span><span style="font-size:9px;color:var(--text-dim);">ms</span>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+          <div class="telem-label">Model Stack</div>
+          <div style="font-size:11px;font-weight:600;color:#78909c;margin-top:2px;">YOLOv8n · ByteTrack · MiDaS</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div style="display:flex;flex-direction:column;gap:10px;">
+
+    <!-- ── Scenario Selector ─────────────────────────── -->
+    <div class="panel" style="padding:12px;">
+      <div class="panel-title" style="padding:0 0 10px;"><span class="accent">▶</span> Video Source</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+
+        <button class="scene-btn active" id="btn-hw" onclick="setScenario('highway')">
+          <div class="scene-dot"></div>
+          <div style="flex:1;">
+            <div style="font-size:12px;font-weight:600;color:#cde;">Highway Traffic</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:1px;">Multi-lane · Vehicle tracking · 1280×720</div>
+          </div>
+        </button>
+
+        <button class="scene-btn" id="btn-cv" onclick="setScenario('curved')">
+          <div class="scene-dot"></div>
+          <div style="flex:1;">
+            <div style="font-size:12px;font-weight:600;color:#cde;">Curved Road</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:1px;">S-curves · Shadows · Barriers</div>
+          </div>
+        </button>
+
+        <button class="scene-btn" id="btn-pe" onclick="setScenario('pedestrian')">
+          <div class="scene-dot"></div>
+          <div style="flex:1;">
+            <div style="font-size:12px;font-weight:600;color:#cde;">Urban Pedestrians</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:1px;">Crosswalks · Cyclists · FCW alerts</div>
+          </div>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- ── BEV Radar Map ─────────────────────────────── -->
+    <div class="panel" style="padding:12px;">
+      <div class="panel-title" style="padding:0 0 8px;"><span class="accent">◎</span> BEV Radar Map</div>
+      <canvas id="bev-canvas" width="276" height="276" style="width:100%;border-radius:6px;background:#060e16;display:block;"></canvas>
+    </div>
+
+    <!-- ── Perception Tuners ─────────────────────────── -->
+    <div class="panel" style="padding:12px;">
+      <div class="panel-title" style="padding:0 0 10px;"><span class="accent">⊙</span> Perception Tuners</div>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+            <span style="font-size:10px;color:var(--text-dim);">YOLO Confidence</span>
+            <span id="v-conf" style="font-size:10px;font-weight:700;color:var(--cyan);font-family:var(--mono);">0.20</span>
+          </div>
+          <input type="range" min="0.10" max="0.75" step="0.05" value="0.20" id="sl-conf"
+                 oninput="sliderChange('conf_thresh',this,'v-conf','')" style="--pct:14%;">
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+            <span style="font-size:10px;color:var(--text-dim);">Safety Distance Alert</span>
+            <span id="v-dist" style="font-size:10px;font-weight:700;color:var(--cyan);font-family:var(--mono);">15.0m</span>
+          </div>
+          <input type="range" min="5" max="30" step="1" value="15" id="sl-dist"
+                 oninput="sliderChange('safe_distance',this,'v-dist','m')" style="--pct:40%;">
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+            <span style="font-size:10px;color:var(--text-dim);">Emergency Braking TTC</span>
+            <span id="v-ttc" style="font-size:10px;font-weight:700;color:var(--cyan);font-family:var(--mono);">2.0s</span>
+          </div>
+          <input type="range" min="1.0" max="4.0" step="0.2" value="2.0" id="sl-ttc"
+                 oninput="sliderChange('critical_ttc',this,'v-ttc','s')" style="--pct:33%;">
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── Benchmark Summary ─────────────────────────── -->
+    <div class="panel" style="padding:12px;">
+      <div class="panel-title" style="padding:0 0 8px;"><span class="accent">▦</span> Benchmark Results</div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <div class="bench-row">
+          <span class="bench-label">PyTorch CPU Baseline</span>
+          <span class="bench-value">36.6 FPS</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-label">PyTorch MPS (Apple M2)</span>
+          <span class="bench-value" style="color:var(--cyan);">104.0 FPS</span>
+        </div>
+        <div class="bench-row" style="background:rgba(0,212,245,0.04);border:1px solid rgba(0,212,245,0.1);">
+          <span class="bench-label">TensorRT FP16 (NVIDIA)</span>
+          <span class="bench-value" style="color:var(--green);">147.1 FPS</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- ── Footer ────────────────────────────────────────── -->
+<footer>
+  <span>Autonomous Driving Perception Stack · v2.0</span>
+  <span>YOLOv8 · ByteTrack · MiDaS · OpenCV · ROS2</span>
+</footer>
+
+<script>
+// ════════════════════════════════════════════════════════
+// BEV Canvas Radar Renderer
+// ════════════════════════════════════════════════════════
+const bevCanvas = document.getElementById('bev-canvas');
+const ctx = bevCanvas.getContext('2d');
+const BEV_W = 276, BEV_H = 276;
+const BEV_MAX_RANGE = 60;
+const BEV_LAT_RANGE = 20;
+const EGO_Y = BEV_H * 0.88;
+const EGO_X = BEV_W / 2;
+
+function drawBEV(objects) {
+  ctx.fillStyle = '#060e16';
+  ctx.fillRect(0, 0, BEV_W, BEV_H);
+
+  // Range arcs
+  const ranges = [10, 20, 40, 60];
+  ranges.forEach(r => {
+    const pxR = (r / BEV_MAX_RANGE) * (EGO_Y - 20);
+    ctx.beginPath();
+    ctx.arc(EGO_X, EGO_Y, pxR, Math.PI, 2 * Math.PI);
+    ctx.strokeStyle = '#1a2a3f';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#3a5060';
+    ctx.font = '9px JetBrains Mono, Courier New';
+    ctx.fillText(r + 'm', EGO_X + 4, EGO_Y - pxR + 11);
+  });
+
+  // Lane corridor
+  const laneW = (1.85 / BEV_LAT_RANGE) * BEV_W / 2;
+  ctx.strokeStyle = 'rgba(0,212,245,0.15)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(EGO_X - laneW, EGO_Y); ctx.lineTo(EGO_X - laneW, 20); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(EGO_X + laneW, EGO_Y); ctx.lineTo(EGO_X + laneW, 20); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Centre-line
+  ctx.strokeStyle = 'rgba(0,212,245,0.08)';
+  ctx.beginPath(); ctx.moveTo(EGO_X, EGO_Y); ctx.lineTo(EGO_X, 20); ctx.stroke();
+
+  // Ego vehicle
+  ctx.fillStyle = '#22c55e';
+  ctx.shadowColor = '#22c55e';
+  ctx.shadowBlur = 8;
+  ctx.fillRect(EGO_X - 10, EGO_Y - 24, 20, 24);
+  ctx.shadowBlur = 0;
+
+  // Objects
+  (objects || []).forEach(o => {
+    const pxX = EGO_X + (o.x_m / BEV_LAT_RANGE) * (BEV_W / 2);
+    const pxY = EGO_Y - (o.distance_m / BEV_MAX_RANGE) * (EGO_Y - 20);
+    if (pxX < 0 || pxX > BEV_W || pxY < 10 || o.distance_m <= 0) return;
+
+    let color = '#0ea5e9';
+    if (o.warning === 'CRITICAL_BRAKE')   color = '#ef4444';
+    else if (o.warning === 'COLLISION_WARNING') color = '#f5a623';
+
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(pxX, pxY, o.warning === 'CRITICAL_BRAKE' ? 7 : 5, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#8fa8b4';
+    ctx.font = '8px JetBrains Mono, Courier New';
+    ctx.fillText(`#${o.id} ${o.distance_m}m`, pxX + 7, pxY + 3);
+  });
+
+  // Title
+  ctx.fillStyle = '#3a5060';
+  ctx.font = '9px JetBrains Mono, Courier New';
+  ctx.fillText('BEV RADAR  |  60m RANGE', 8, 14);
+}
+
+drawBEV([]);
+
+// ════════════════════════════════════════════════════════
+// View & Scenario Controls
+// ════════════════════════════════════════════════════════
+function setView(mode) {
+  ['hud','cam','lane','depth'].forEach(k => {
+    document.getElementById('tab-'+k).classList.remove('active');
+  });
+  const map = {cockpit_hud:'hud', front_cam:'cam', bev_lane:'lane', depth_map:'depth'};
+  document.getElementById('tab-'+map[mode]).classList.add('active');
+  fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({view_mode:mode})});
+}
+
+function setScenario(s) {
+  ['hw','cv','pe'].forEach(k => {
+    const b = document.getElementById('btn-'+k);
+    b.classList.remove('active');
+    b.querySelector('.scene-dot').style.background='#1e3045';
+    b.querySelector('.scene-dot').style.boxShadow='none';
+  });
+  const map = {highway:'hw', curved:'cv', pedestrian:'pe'};
+  const btn = document.getElementById('btn-'+map[s]);
+  btn.classList.add('active');
+  const dot = btn.querySelector('.scene-dot');
+  dot.style.background='var(--cyan)';
+  dot.style.boxShadow='0 0 10px var(--cyan)';
+  fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scenario:s})});
+}
+
+function sliderChange(key, el, displayId, unit) {
+  const v = parseFloat(el.value);
+  document.getElementById(displayId).innerText = v.toFixed(key==='critical_ttc'?1:key==='conf_thresh'?2:1) + unit;
+  const min = parseFloat(el.min), max = parseFloat(el.max);
+  const pct = ((v - min) / (max - min) * 100).toFixed(1) + '%';
+  el.style.setProperty('--pct', pct);
+  const payload = {}; payload[key] = v;
+  fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+}
+
+// Keyboard shortcuts (hidden, no visible badges)
+window.addEventListener('keydown', e => {
+  if (e.key === '1') setScenario('highway');
+  if (e.key === '2') setScenario('curved');
+  if (e.key === '3') setScenario('pedestrian');
+});
+
+// ════════════════════════════════════════════════════════
+// Telemetry Poller
+// ════════════════════════════════════════════════════════
+let initialized = false;
+
+async function pollTelemetry() {
+  try {
+    const r = await fetch('/api/telemetry');
+    if (!r.ok) return;
+    const d = await r.json();
+
+    // Hide loading overlay once pipeline is running
+    if (!initialized && d.fps > 0) {
+      initialized = true;
+      const ov = document.getElementById('loading-overlay');
+      if (ov) ov.style.display = 'none';
+    }
+
+    // FPS / Latency
+    document.getElementById('hdr-fps').innerText   = d.fps.toFixed(1);
+    document.getElementById('tel-fps2').innerText  = d.fps.toFixed(1);
+    document.getElementById('hdr-lat').innerText   = d.latency_ms.toFixed(0);
+    document.getElementById('tel-lat2').innerText  = d.latency_ms.toFixed(0);
+
+    // Track count
+    document.getElementById('hdr-tracks').innerText = d.tracked_count ?? (d.objects ? d.objects.length : 0);
+    document.getElementById('obj-count').innerText  = d.tracked_count ?? (d.objects ? d.objects.length : 0);
+
+    // Speed gauge
+    document.getElementById('tel-speed').innerText = d.speed_kmh.toFixed(1);
+    const pct = Math.min(100, (d.speed_kmh / 120) * 100);
+    const circ = 2 * Math.PI * 17;
+    document.getElementById('speed-arc').setAttribute('stroke-dasharray', `${(pct/100*circ).toFixed(1)},${circ.toFixed(1)}`);
+
+    // Steering wheel
+    document.getElementById('tel-steer').innerText = (d.steering_deg >= 0 ? '+' : '') + d.steering_deg.toFixed(1) + '°';
+    document.getElementById('steer-wheel').style.transform = `rotate(${d.steering_deg * 2.5}deg)`;
+
+    // Pedals
+    document.getElementById('bar-thr').style.height = d.throttle_pct + '%';
+    document.getElementById('bar-brk').style.height = d.brake_pct + '%';
+
+    // Distance
+    const dm = d.min_distance_m;
+    document.getElementById('tel-dist').innerText = dm < 999 ? dm.toFixed(1) : '--';
+    const distFill = document.getElementById('dist-bar-fill');
+    const distPct  = dm < 999 ? Math.max(5, Math.min(100, (1 - dm / 60) * 100)) : 0;
+    distFill.style.width = distPct + '%';
+    distFill.style.background = dm < 8 ? 'var(--red)' : dm < 15 ? 'var(--amber)' : 'var(--cyan)';
+
+    // TTC
+    const ttcEl = document.getElementById('tel-ttc');
+    const ttcLb = document.getElementById('ttc-label');
+    if (d.ttc_s !== null && d.ttc_s < 10) {
+      ttcEl.innerText = d.ttc_s.toFixed(1) + 's';
+      if (d.ttc_s < 2) {
+        ttcEl.style.color = 'var(--red)';
+        ttcLb.innerText = '⚠ Emergency brake zone';
+      } else if (d.ttc_s < 4) {
+        ttcEl.style.color = 'var(--amber)';
+        ttcLb.innerText = '! Collision risk detected';
+      } else {
+        ttcEl.style.color = '#78909c';
+        ttcLb.innerText = 'Closing gap';
+      }
+    } else {
+      ttcEl.innerText = 'SAFE';
+      ttcEl.style.color = 'var(--green)';
+      ttcLb.innerText = 'No imminent risk';
+    }
+
+    // ADAS badge
+    const badge = document.getElementById('adas-badge');
+    const text  = document.getElementById('adas-text');
+    const dot   = document.getElementById('status-dot');
+    if (d.status === 'CRITICAL_BRAKE') {
+      badge.className = 'badge-crit'; text.innerText = '⚠  CRITICAL — EMERGENCY BRAKING'; dot.className='live-dot';
+    } else if (d.status === 'COLLISION_WARNING') {
+      badge.className = 'badge-warn'; text.innerText = '⚡ COLLISION WARNING AHEAD'; dot.className='live-dot pulse';
+    } else if (d.status === 'LANE_DEPARTURE') {
+      badge.className = 'badge-lane'; text.innerText = '↗  LANE DEPARTURE DETECTED'; dot.className='live-dot pulse';
+    } else if (d.status === 'INITIALIZING') {
+      badge.className = 'badge-init'; text.innerText = 'INITIALIZING PIPELINE…'; dot.className='live-dot pulse';
+    } else {
+      badge.className = 'badge-safe'; text.innerText = '✓  ADAS: ALL SYSTEMS NORMAL'; dot.className='live-dot pulse';
+    }
+
+    // Lane info
+    document.getElementById('tel-curv').innerText = d.curvature_m ? d.curvature_m.toFixed(0) : '--';
+    document.getElementById('tel-off').innerText  = d.offset_m !== undefined ? (d.offset_m >= 0 ? '+' : '') + d.offset_m.toFixed(2) : '--';
+    const ldwEl = document.getElementById('ldw-status');
+    if (d.status === 'LANE_DEPARTURE') {
+      ldwEl.innerText = '⚠ Lane departure warning!';
+      ldwEl.style.color = 'var(--amber)';
+    } else {
+      ldwEl.innerText = '✓ Centered in lane';
+      ldwEl.style.color = 'var(--green)';
+    }
+
+    // Object cards
+    updateObjectCards(d.objects || []);
+
+    // BEV radar
+    drawBEV(d.objects || []);
+
+  } catch (e) {}
+}
+
+function updateObjectCards(objects) {
+  const grid = document.getElementById('obj-grid');
+  if (!objects || objects.length === 0) {
+    grid.innerHTML = `<div style="grid-column:span 3;padding:18px;text-align:center;color:var(--text-dim);font-size:11px;border:1px dashed #1e3045;border-radius:8px;">
+      Scanning road corridor for dynamic obstacles…
+    </div>`;
+    return;
+  }
+
+  const icons = { car:'🚗', pedestrian:'🚶', cyclist:'🚴', truck:'🚛', person:'🚶', bicycle:'🚴', bus:'🚌' };
+  const show = objects.slice(0, 6);
+
+  grid.innerHTML = show.map(o => {
+    const cls    = o.warning === 'CRITICAL_BRAKE' ? 'crit' : o.warning === 'COLLISION_WARNING' ? 'warn' : 'safe';
+    const icon   = icons[o.class] || '🚗';
+    const distPct = Math.max(5, Math.min(95, (1 - o.distance_m / 60) * 100));
+    const fillCol = cls === 'crit' ? 'var(--red)' : cls === 'warn' ? 'var(--amber)' : 'var(--cyan)';
+    const ttcStr = o.ttc_s ? o.ttc_s + 's' : '—';
+    const vStr   = (o.v_kmh >= 0 ? '+' : '') + o.v_kmh + ' km/h';
+    return `<div class="obj-card ${cls}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px;">
+        <span style="font-size:10px;font-weight:700;color:#cde;display:flex;align-items:center;gap:4px;">
+          ${icon} ID #${o.id}
+        </span>
+        <span style="font-size:12px;font-weight:800;font-family:var(--mono);color:#e0f4ff;">${o.distance_m}m</span>
+      </div>
+      <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-dim);margin-bottom:4px;">${o.class}</div>
+      <div class="dist-bar"><div class="dist-fill" style="width:${distPct}%;background:${fillCol};"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:5px;font-size:9px;color:var(--text-dim);">
+        <span>Δv <span style="color:#cde;font-weight:600;">${vStr}</span></span>
+        <span>TTC <span style="color:#cde;font-weight:600;">${ttcStr}</span></span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Poll every 200ms for smooth UI updates
+setInterval(pollTelemetry, 200);
+pollTelemetry();
+</script>
+</body>
+</html>
