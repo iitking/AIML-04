@@ -1,0 +1,37 @@
+# Production Dockerfile for Autonomous Driving Perception Stack
+# Base image: NVIDIA TensorRT on Ubuntu 22.04 with CUDA 12.2
+FROM nvcr.io/nvidia/tensorrt:23.10-py3
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+
+# Install system dependencies & OpenCV requirements
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    git \
+    curl \
+    ffmpeg \
+    libsm6 \
+    libxext6 \
+    libgl1-mesa-glx \
+    python3-pip \
+    python3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+
+# Install Python requirements
+COPY requirements.txt /workspace/
+COPY requirements-tensorrt.txt /workspace/
+RUN pip install --upgrade pip && \
+    pip install -r requirements-tensorrt.txt
+
+# Copy source repository
+COPY . /workspace/
+
+# Expose ports for CARLA simulation stream and ROS 2
+EXPOSE 2000 2001 2002
+
+ENTRYPOINT ["python3", "scripts/run_perception_demo.py"]
+CMD ["--mode", "full"]
