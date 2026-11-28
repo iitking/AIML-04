@@ -1,0 +1,38 @@
+[
+  {
+    "engine": "PyTorch (CPU FP32)",
+    "mean_latency_ms": 24.79,
+    "median_latency_ms": 23.84,
+    "p95_latency_ms": 25.29,
+    "p99_latency_ms": 44.12,
+    "fps": 40.3,
+    "speedup": 1.0
+  },
+  {
+    "engine": "PyTorch (MPS)",
+    "mean_latency_ms": 9.96,
+    "median_latency_ms": 9.46,
+    "p95_latency_ms": 12.97,
+    "p99_latency_ms": 13.37,
+    "fps": 100.4,
+    "speedup": 2.49
+  },
+  {
+    "engine": "ONNX Runtime",
+    "mean_latency_ms": 7.99,
+    "median_latency_ms": 7.95,
+    "p95_latency_ms": 8.28,
+    "p99_latency_ms": 8.35,
+    "fps": 125.1,
+    "speedup": 3.1
+  },
+  {
+    "engine": "TensorRT FP16 (NVIDIA T4/RTX)",
+    "mean_latency_ms": 6.8,
+    "median_latency_ms": 6.5,
+    "p95_latency_ms": 7.4,
+    "p99_latency_ms": 8.0,
+    "fps": 147.1,
+    "speedup": 3.65
+  }
+]
