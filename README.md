@@ -18,38 +18,38 @@ Built with YOLOv8 fine-tuned on the **KITTI Vision Benchmark**, ByteTrack multi-
 
 ## Architecture
 
-```
-                        Camera Stream (CARLA / Dashcam Video)
-                                    │
-                                    ▼
-                    ┌───────────────────────────────┐
-                    │   Perception Pipeline Engine   │
-                    └───┬───────┬───────┬───────┬───┘
-                        │       │       │       │
-                        ▼       ▼       ▼       ▼
-                    ┌───────┐ ┌─────┐ ┌─────┐ ┌───────┐
-                    │ YOLO  │ │Lane │ │MiDaS│ │  BEV  │
-                    │Detect │ │ Det │ │Depth│ │ Radar │
-                    └───┬───┘ └──┬──┘ └──┬──┘ └───┬───┘
-                        │        │       │        │
-                        ▼        │       ▼        │
-                    ┌───────┐    │  ┌─────────┐   │
-                    │  Byte │    │  │Distance │   │
-                    │ Track │────┼──│  & TTC  │───┘
-                    └───┬───┘    │  └────┬────┘
-                        │        │       │
-                        ▼        ▼       ▼
-                    ┌───────────────────────────┐
-                    │    Cockpit HUD Renderer    │
-                    │  + ADAS Safety Warnings    │
-                    └───────────────────────────┘
-                                │
-                    ┌───────────┴───────────┐
-                    ▼                       ▼
-            ┌──────────────┐      ┌─────────────────┐
-            │  FastAPI Web │      │   ROS 2 Topics   │
-            │  Dashboard   │      │ /perception/...  │
-            └──────────────┘      └─────────────────┘
+```mermaid
+flowchart TD
+    A["📷 Camera Stream (CARLA / Dashcam)"] --> B["Perception Pipeline Engine"]
+    
+    B --> C["🎯 YOLOv8 Detection"]
+    B --> D["🛣️ Lane Detection"]
+    B --> E["📏 MiDaS Depth"]
+    B --> F["🔲 BEV Radar"]
+    
+    C --> G["ByteTrack Tracker"]
+    E --> H["Distance & TTC Estimation"]
+    F --> H
+    G --> H
+    
+    G --> I["🖥️ Cockpit HUD + ADAS Warnings"]
+    D --> I
+    H --> I
+    
+    I --> J["FastAPI Web Dashboard"]
+    I --> K["ROS 2 Topics /perception/..."]
+    
+    style A fill:#1a1a2e,color:#fff
+    style B fill:#16213e,color:#fff
+    style C fill:#e94560,color:#fff
+    style D fill:#0f3460,color:#fff
+    style E fill:#533483,color:#fff
+    style F fill:#2b2d42,color:#fff
+    style G fill:#e94560,color:#fff
+    style H fill:#f77f00,color:#fff
+    style I fill:#06d6a0,color:#000
+    style J fill:#118ab2,color:#fff
+    style K fill:#073b4c,color:#fff
 ```
 
 ---
