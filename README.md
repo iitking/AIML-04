@@ -1,8 +1,18 @@
-# Autonomous Driving Perception Stack
+# 🚗 Autonomous Driving Perception Stack
 
 A production-grade, real-time vision pipeline for autonomous vehicles that detects lanes, vehicles, and pedestrians, tracks them across frames, estimates metric distances, and integrates with the CARLA driving simulator through ROS 2.
 
 Built with YOLOv8 fine-tuned on the **KITTI Vision Benchmark**, ByteTrack multi-object tracking, classical + deep learning lane detection, MiDaS monocular depth estimation, and TensorRT-optimized inference.
+
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-00FFFF?style=flat-square&logo=yolo&logoColor=black)](https://docs.ultralytics.com/)
+[![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?style=flat-square&logo=opencv&logoColor=white)](https://opencv.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![TensorRT](https://img.shields.io/badge/TensorRT-FP16-76B900?style=flat-square&logo=nvidia&logoColor=white)](https://developer.nvidia.com/tensorrt)
+[![ROS 2](https://img.shields.io/badge/ROS_2-Humble-22314E?style=flat-square&logo=ros&logoColor=white)](https://docs.ros.org/)
+[![CARLA](https://img.shields.io/badge/CARLA-0.9.x-1A1A2E?style=flat-square)](https://carla.org/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](LICENSE)
 
 ---
 
